@@ -80,6 +80,7 @@ body[data-stage="complete"] {
   color: var(--text-focus);
 }
 
+[hidden],
 .view[hidden] {
   display: none !important;
 }
@@ -608,9 +609,15 @@ body[data-stage="complete"] {
 .offer-popup__backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(5, 7, 13, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(5, 7, 13, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+body[data-redirect-overlay="true"] .offer-popup__backdrop {
+  background: rgba(6, 8, 14, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .offer-card {
@@ -799,6 +806,16 @@ body[data-stage="complete"] {
 .text-input--sm {
   padding: 9px 12px;
   font-size: 0.84rem;
+}
+
+.copy-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.copy-row .text-input--sm {
+  flex: 1;
 }
 
 .blocker-feedback {

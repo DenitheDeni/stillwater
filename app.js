@@ -42,6 +42,8 @@
     'Work badly on just one tiny piece until the chime rings.'
   ];
 
+  const POST_FADE_SETTLE_SEC = 2.5; // Wait until all grey trails finish fading before asking to work
+
   const TAPER_WHISPERS = [
     { at: 0.00, text: 'Go ahead—play with the fluid and let your mind decompress.' },
     { at: 0.19, text: 'Enjoy the color for a moment… now watch it slowly start to soften.' },
@@ -49,7 +51,7 @@
     { at: 0.53, text: 'Less glow. Less swirl. Just drifting quieter.' },
     { at: 0.70, text: 'Heavy, sluggish, monochrome.' },
     { at: 0.85, text: 'Almost completely still now.' },
-    { at: 1.00, text: 'All faded. Ready for five effortless minutes?' }
+    { at: 1.00, text: 'Completely faded. Flat grey.' }
   ];
 
   /* ========================================================================
@@ -269,13 +271,67 @@
     ].join('\n');
   }
 
+  /**
+   * Detect whether the visitor arrived via a redirect (e.g. LeechBlock NG `?redirect=1&from=$U`
+   * or `?from=youtube.com`) vs. a normal direct visit.
+   * Normal visits ALWAYS return { isRedirect: false, autostart: false, site: null }.
+   */
+  function detectRedirect(searchStr) {
+    if (!searchStr || typeof searchStr !== 'string') {
+      return { isRedirect: false, autostart: false, site: null };
+    }
+    const params = new URLSearchParams(searchStr);
+    const autostart = params.get('autostart') === '1';
+    const hasRedirectFlag = params.has('redirect') && params.get('redirect') !== '0' && params.get('redirect') !== 'false';
+    const rawSite = params.get('from') || params.get('url') || params.get('blocked') || params.get('site') || '';
+    const hasSourceParam = Boolean(rawSite.trim());
+
+    if (!hasRedirectFlag && !hasSourceParam && !autostart) {
+      return { isRedirect: false, autostart: false, site: null };
+    }
+
+    const parsed = parseDistractionInput(rawSite);
+    const site = parsed.length > 0 ? parsed[0] : null;
+    return {
+      isRedirect: hasRedirectFlag || hasSourceParam,
+      autostart: autostart,
+      site: site
+    };
+  }
+
+  /**
+   * Append Stillwater's allow marker (#stillwater-allow or ?stillwater_allow=1)
+   * so the Stillwater Redirector extension automatically pauses redirecting that site
+   * when the user clicks "No thanks, open anyway" or takes a break.
+   */
+  function buildAllowUrl(rawUrl, fallbackDomain) {
+    try {
+      const candidate = rawUrl && /^https?:\/\//i.test(rawUrl)
+        ? rawUrl
+        : 'https://' + (fallbackDomain || '');
+      const u = new URL(candidate);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return '#';
+      if (!u.hash) {
+        u.hash = 'stillwater-allow';
+      } else if (u.hash !== '#stillwater-allow') {
+        u.searchParams.set('stillwater_allow', '1');
+      }
+      return u.href;
+    } catch (e) {
+      return fallbackDomain ? 'https://' + fallbackDomain + '/#stillwater-allow' : '#';
+    }
+  }
+
   // Export testable pure helpers for Node verification if run outside browser
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       parseDistractionInput: parseDistractionInput,
       computeTaperState: computeTaperState,
       formatMMSS: formatMMSS,
-      buildUserscript: buildUserscript
+      buildUserscript: buildUserscript,
+      detectRedirect: detectRedirect,
+      buildAllowUrl: buildAllowUrl,
+      POST_FADE_SETTLE_SEC: POST_FADE_SETTLE_SEC
     };
     return;
   }
@@ -294,6 +350,7 @@
 
     // Sandbox runtime
     sandboxElapsed: 0,
+    postFadeElapsed: 0,
     sandboxLastFrame: 0,
     sandboxRaf: null,
     boredOverlayShown: false,
@@ -469,31 +526,17 @@
     if (count === 0) {
       const p = document.createElement('p');
       p.className = 'vault-empty';
-      p.textContent = 'Add a distracting site above, then click it anytime to see the optional stress-relief pop-up.';
+      p.textContent = 'Add distracting websites above to dissolve them in the sandbox or export a redirect setup.';
       list.appendChild(p);
     } else {
       state.vault.forEach(function (item) {
         const chip = document.createElement('span');
         chip.className = 'vault-chip';
 
-        const trigger = document.createElement('button');
-        trigger.type = 'button';
-        trigger.className = 'vault-chip__trigger';
-        trigger.title = 'Click to open the optional stress-relief pop-up for ' + item.domain;
-
-        const icon = document.createElement('span');
-        icon.className = 'vault-chip__icon';
-        icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = '↗';
-
         const text = document.createElement('span');
+        text.className = 'vault-chip__trigger';
+        text.style.cursor = 'default';
         text.textContent = item.domain;
-
-        trigger.appendChild(text);
-        trigger.appendChild(icon);
-        trigger.addEventListener('click', function () {
-          openOfferPopup(item);
-        });
 
         const rm = document.createElement('button');
         rm.type = 'button';
@@ -505,18 +548,14 @@
           removeSiteFromVault(item.domain);
         });
 
-        chip.appendChild(trigger);
+        chip.appendChild(text);
         chip.appendChild(rm);
         list.appendChild(chip);
       });
     }
 
     const btnLabel = $('launch-btn-label');
-    if (count > 0) {
-      btnLabel.textContent = 'Try Optional Pop-Up (' + state.vault[0].domain + ')';
-    } else {
-      btnLabel.textContent = 'Try the Optional Pop-Up';
-    }
+    btnLabel.textContent = 'Open Fluid Sandbox';
 
     renderQuickSites();
   }
@@ -598,26 +637,7 @@
       });
     });
 
-    // Primary CTA: preview the optional stress-relief pop-up
-    $('btn-preview-popup').addEventListener('click', function () {
-      const pending = $('site-input').value.trim();
-      if (pending) {
-        addSitesToVault(pending);
-        $('site-input').value = '';
-      }
-
-      if (state.vault.length === 0) {
-        showIntakeError('Add at least one distracting site above (or tap a quick chip) to try the optional pop-up.');
-        $('site-input').focus();
-        return;
-      }
-
-      state.taskText = $('task-input').value.trim();
-      hideIntakeError();
-      openOfferPopup(state.vault[0]);
-    });
-
-    // Direct sandbox launch (voluntary, never forces sites first)
+    // Direct sandbox launch (normal visit primary button)
     $('btn-launch-sandbox').addEventListener('click', function () {
       const pending = $('site-input').value.trim();
       if (pending) {
@@ -630,21 +650,47 @@
       launchSandbox();
     });
 
-    // Optional real-site non-blocking pop-up userscript export
+    // Optional setup-drawer preview button (lets you test how redirected visitors see the pop-up)
+    $('btn-preview-popup').addEventListener('click', function () {
+      const sampleSite = state.vault.length > 0
+        ? state.vault[0]
+        : { domain: 'youtube.com', url: 'https://www.youtube.com' };
+      openOfferPopup(sampleSite, true);
+    });
+
+    // Redirect URL helper for LeechBlock NG & Userscript
     const urlInput = $('userscript-url-input');
+    const redirectUrlInput = $('redirect-url-input');
     const currentHref = (global.location && global.location.href) || '';
+    const baseAppUrl = /^https?:\/\//i.test(currentHref)
+      ? currentHref.split('?')[0].split('#')[0]
+      : 'http://localhost:8000/';
+
     if (urlInput) {
-      urlInput.value = /^https?:\/\//i.test(currentHref)
-        ? currentHref.split('?')[0].split('#')[0]
-        : 'http://localhost:8000/';
+      urlInput.value = baseAppUrl;
     }
+    if (redirectUrlInput) {
+      redirectUrlInput.value = baseAppUrl + '?redirect=1&from=$U';
+    }
+
+    $('btn-copy-redirect-url').addEventListener('click', function () {
+      const feedback = $('blocker-feedback');
+      const text = redirectUrlInput ? redirectUrlInput.value : baseAppUrl + '?redirect=1&from=$U';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          feedback.textContent = 'Copied LeechBlock NG redirect URL!';
+        }).catch(function () {
+          feedback.textContent = 'Select and copy the URL box above.';
+        });
+      } else {
+        feedback.textContent = 'Select and copy the URL box above.';
+      }
+    });
 
     function getTargetUserscriptUrl() {
       const custom = urlInput ? urlInput.value.trim() : '';
       if (/^https?:\/\//i.test(custom)) return custom;
-      return /^https?:\/\//i.test(currentHref)
-        ? currentHref.split('?')[0].split('#')[0]
-        : 'http://localhost:8000/';
+      return baseAppUrl;
     }
 
     $('btn-copy-userscript').addEventListener('click', function () {
@@ -686,8 +732,9 @@
       feedback.textContent = 'Downloaded stillwater-optional-popup.user.js (points to ' + targetUrl + ').';
     });
 
-    // Optional Stress-Relief Pop-Up Modal events
+    // Optional Stress-Relief Pop-Up Modal events (redirect-only)
     $('btn-offer-close').addEventListener('click', closeOfferPopup);
+    $('btn-offer-dismiss').addEventListener('click', closeOfferPopup);
     $('offer-backdrop').addEventListener('click', closeOfferPopup);
     $('btn-offer-continue').addEventListener('click', function () {
       closeOfferPopup();
@@ -706,17 +753,42 @@
     });
   }
 
-  function openOfferPopup(site) {
-    state.offerSite = site;
-    $('offer-domain').textContent = site.domain;
-    $('offer-continue-domain').textContent = site.domain;
-
+  function openOfferPopup(site, isRedirectVisit) {
+    state.offerSite = site || null;
+    const titleEl = $('offer-title');
     const continueLink = $('btn-offer-continue');
-    try {
-      const u = new URL(site.url);
-      continueLink.href = (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : 'https://' + site.domain;
-    } catch (e) {
-      continueLink.href = 'https://' + site.domain;
+    const dismissBtn = $('btn-offer-dismiss');
+
+    if (site && site.domain) {
+      titleEl.textContent = '';
+      titleEl.appendChild(document.createTextNode('Heading to '));
+      const domSpan = document.createElement('span');
+      domSpan.id = 'offer-domain';
+      domSpan.className = 'offer-domain';
+      domSpan.textContent = site.domain;
+      titleEl.appendChild(domSpan);
+      titleEl.appendChild(document.createTextNode('?'));
+
+      $('offer-continue-domain').textContent = site.domain;
+      continueLink.href = buildAllowUrl(site.url, site.domain);
+      // On a redirect visit, open in the same tab so you go smoothly back to the site
+      if (isRedirectVisit) {
+        continueLink.removeAttribute('target');
+      } else {
+        continueLink.setAttribute('target', '_blank');
+      }
+      continueLink.hidden = false;
+      dismissBtn.hidden = true;
+    } else {
+      titleEl.textContent = 'Want to unwind in the sandbox instead?';
+      continueLink.hidden = true;
+      dismissBtn.hidden = false;
+    }
+
+    if (isRedirectVisit) {
+      document.body.setAttribute('data-redirect-overlay', 'true');
+    } else {
+      document.body.removeAttribute('data-redirect-overlay');
     }
 
     $('offer-popup').hidden = false;
@@ -725,6 +797,7 @@
 
   function closeOfferPopup() {
     $('offer-popup').hidden = true;
+    document.body.removeAttribute('data-redirect-overlay');
     state.offerSite = null;
   }
 
@@ -838,7 +911,7 @@
           if (u.protocol !== 'http:' && u.protocol !== 'https:') return;
           const a = document.createElement('a');
           a.className = 'hud-open-link';
-          a.href = u.href;
+          a.href = buildAllowUrl(u.href, item.domain);
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
           a.textContent = item.domain + ' ↗';
@@ -914,6 +987,7 @@
     }, 120);
 
     state.sandboxElapsed = 0;
+    state.postFadeElapsed = 0;
     state.sandboxLastFrame = performance.now();
     applyTaperFrame(0);
 
@@ -925,6 +999,10 @@
       const mult = state.fastPreview ? 3.5 : 1.0;
       state.sandboxElapsed += dt * mult;
       const progress = clamp(state.sandboxElapsed / state.activeTaperDuration, 0, 1);
+
+      if (progress >= 1.0) {
+        state.postFadeElapsed += dt * mult;
+      }
 
       applyTaperFrame(progress);
       state.sandboxRaf = global.requestAnimationFrame(tickTaper);
@@ -1082,11 +1160,11 @@
       setWhisperText(TAPER_WHISPERS[whisperIdx].text);
     }
 
-    // 6. Only ask to stop / reveal the 5-Min Rule CTA after the sandbox has completely faded
-    const isFaded = ts.boredom >= 1.0;
-    $('btn-skip-to-work').hidden = !isFaded;
-    $('btn-skip-to-work').classList.toggle('is-ready-pulse', isFaded);
-    if (isFaded && !state.boredOverlayShown && !state.boredOverlayDismissed) {
+    // 6. ONLY ask about doing work AFTER everything has completely faded & settled in flat grey
+    const readyToAskWork = ts.boredom >= 1.0 && state.postFadeElapsed >= POST_FADE_SETTLE_SEC;
+    $('btn-skip-to-work').hidden = !readyToAskWork;
+    $('btn-skip-to-work').classList.toggle('is-ready-pulse', readyToAskWork);
+    if (readyToAskWork && !state.boredOverlayShown && !state.boredOverlayDismissed) {
       state.boredOverlayShown = true;
       $('bored-overlay').hidden = false;
     }
@@ -1458,7 +1536,7 @@
             if (u.protocol !== 'http:' && u.protocol !== 'https:') return;
             const a = document.createElement('a');
             a.className = 'unlocked-link';
-            a.href = u.href;
+            a.href = buildAllowUrl(u.href, item.domain);
             a.target = '_blank';
             a.rel = 'noopener noreferrer';
             a.textContent = item.domain + ' ↗';
@@ -1482,19 +1560,22 @@
 
   function handleDeepLinkLaunch() {
     try {
-      const params = new URLSearchParams(global.location.search);
-      const fromSite = params.get('from');
-      const autostart = params.get('autostart') === '1';
-      let matched = null;
-      if (fromSite) {
-        addSitesToVault(fromSite);
-        const parsed = parseDistractionInput(fromSite);
-        if (parsed.length > 0) matched = parsed[0];
+      const redirectInfo = detectRedirect(global.location && global.location.search);
+      if (!redirectInfo.isRedirect && !redirectInfo.autostart) {
+        // Normal visit: keep the redirect pop-up hidden
+        closeOfferPopup();
+        return;
       }
-      if (autostart) {
-        launchSandbox(undefined, matched);
-      } else if (matched) {
-        openOfferPopup(matched);
+
+      if (redirectInfo.site) {
+        addSitesToVault(redirectInfo.site.url);
+      }
+
+      if (redirectInfo.autostart) {
+        launchSandbox(undefined, redirectInfo.site);
+      } else if (redirectInfo.isRedirect) {
+        // Redirected visit: immediately show the optional sandbox offer pop-up
+        openOfferPopup(redirectInfo.site, true);
       }
     } catch (e) {}
   }
