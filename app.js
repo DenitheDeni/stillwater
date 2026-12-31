@@ -27,31 +27,17 @@
   ];
 
   const TASK_IDEAS = [
-    'Write 3 ugly bullet points',
-    'Open the doc & read 1 page',
-    'Reply to 2 pending messages',
-    'Solve just problem #1',
+    'Write two rough sentences',
+    'Open the doc and read 1 page',
+    'Reply to 2 emails',
+    'Do the first couple of questions',
     'Clean up one small section'
-  ];
-
-  const SHRINK_STEPS = [
-    'Just open the file and write a messy first line—no editing allowed.',
-    'Write 3 ugly bullet points just to break the blank page.',
-    'Read only the first paragraph or problem prompt.',
-    'Do the tiniest 2-minute setup step (open tabs, create header, list 3 items).',
-    'Work badly on just one tiny piece until the chime rings.'
   ];
 
   const POST_FADE_SETTLE_SEC = 2.5; // Wait until all grey trails finish fading before asking to work
 
   const TAPER_WHISPERS = [
-    { at: 0.00, text: 'Go ahead—play with the fluid and let your mind decompress.' },
-    { at: 0.19, text: 'Enjoy the color for a moment… now watch it slowly start to soften.' },
-    { at: 0.36, text: 'Cooling down. Burst and color choices are starting to fade away.' },
-    { at: 0.53, text: 'Less glow. Less swirl. Just drifting quieter.' },
-    { at: 0.70, text: 'Heavy, sluggish, monochrome.' },
-    { at: 0.85, text: 'Almost completely still now.' },
-    { at: 1.00, text: 'Completely faded. Flat grey.' }
+    { at: 0.00, text: 'Go ahead, play with the fluid and let your mind decompress.' }
   ];
 
   /* ========================================================================
@@ -117,36 +103,36 @@
   function computeTaperState(t) {
     const b = clamp(t, 0, 1);
     const stim = 1 - b;
-    const saturation = clamp(1 - Math.pow(clamp((b - 0.12) / 0.68, 0, 1), 1.15), 0, 1);
+    const saturation = clamp(1 - Math.pow(clamp((b - 0.22) / 0.76, 0, 1), 1.25), 0, 1);
 
     let phase = 'Vivid';
-    if (b >= 0.86) phase = 'Still';
-    else if (b >= 0.65) phase = 'Monochrome';
-    else if (b >= 0.42) phase = 'Flattening';
-    else if (b >= 0.20) phase = 'Cooling';
+    if (b >= 0.94) phase = 'Still';
+    else if (b >= 0.82) phase = 'Monochrome';
+    else if (b >= 0.56) phase = 'Flattening';
+    else if (b >= 0.28) phase = 'Cooling';
 
-    // Progressive control lock thresholds & shrinking slider caps
-    const burstDimming = b >= 0.20 && b < 0.28;
-    const burstLocked = b >= 0.28;
+    // Progressive control lock thresholds & shrinking slider caps across the full taper
+    const burstDimming = b >= 0.26 && b < 0.35;
+    const burstLocked = b >= 0.35;
 
-    const paletteDimming = b >= 0.32 && b < 0.40;
-    const paletteLocked = b >= 0.40;
+    const paletteDimming = b >= 0.39 && b < 0.48;
+    const paletteLocked = b >= 0.48;
 
-    const glowDimming = b >= 0.42 && b < 0.50;
-    const glowLocked = b >= 0.50;
+    const glowDimming = b >= 0.50 && b < 0.58;
+    const glowLocked = b >= 0.58;
 
-    const flowDimming = b >= 0.50 && b < 0.58;
-    const flowLocked = b >= 0.58;
+    const flowDimming = b >= 0.60 && b < 0.68;
+    const flowLocked = b >= 0.68;
 
-    const curlCap = Math.round(clamp(1 - clamp((b - 0.30) / 0.38, 0, 1), 0, 1) * 100);
-    const curlDimming = b >= 0.45 && b < 0.68;
-    const curlLocked = b >= 0.68;
+    const curlCap = Math.round(clamp(1 - clamp((b - 0.40) / 0.40, 0, 1), 0, 1) * 100);
+    const curlDimming = b >= 0.56 && b < 0.80;
+    const curlLocked = b >= 0.80;
 
-    const brushCap = Math.round(12 + clamp(1 - clamp((b - 0.42) / 0.36, 0, 1), 0, 1) * 88);
-    const brushDimming = b >= 0.55 && b < 0.78;
-    const brushLocked = b >= 0.78;
+    const brushCap = Math.round(12 + clamp(1 - clamp((b - 0.52) / 0.36, 0, 1), 0, 1) * 88);
+    const brushDimming = b >= 0.68 && b < 0.88;
+    const brushLocked = b >= 0.88;
 
-    const dockCollapsed = b >= 0.84;
+    const dockCollapsed = b >= 0.94;
 
     return {
       boredom: b,
@@ -231,7 +217,7 @@
       '    title.style.cssText = "font-size:16px;font-weight:700;margin-bottom:6px;color:#f2f4fa;";',
       '',
       '    var copy = document.createElement("div");',
-      '    copy.textContent = "Try a soothing neon fluid sandbox instead. Zero lockouts—you can always stay here.";',
+      '    copy.textContent = "Try a soothing neon fluid sandbox instead. Zero lockouts, you can always stay here.";',
       '    copy.style.cssText = "font-size:13px;line-height:1.5;color:#a6b0c7;margin-bottom:14px;";',
       '',
       '    var launchLink = document.createElement("a");',
@@ -369,11 +355,9 @@
     sessionMinutesTotal: 0,
     isExtensionSprint: false,
 
-    // Micro-step shrink cycler
-    shrinkIndex: 0,
-
     // Currently offered site inside optional pop-up
     offerSite: null,
+    offerIsRedirect: false,
 
     // Persisted daily stats
     stats: { date: todayKey(), startsToday: 0, minutesToday: 0 }
@@ -650,12 +634,26 @@
       launchSandbox();
     });
 
+    // Direct 5-minute timer launch right from the home page
+    $('btn-intake-start-timer').addEventListener('click', function () {
+      const pending = $('site-input').value.trim();
+      if (pending) {
+        addSitesToVault(pending);
+        $('site-input').value = '';
+      }
+      state.taskText = $('task-input').value.trim();
+      state.sessionMinutesTotal = 0;
+      state.isExtensionSprint = false;
+      hideIntakeError();
+      startFocusSprint(5);
+    });
+
     // Optional setup-drawer preview button (lets you test how redirected visitors see the pop-up)
     $('btn-preview-popup').addEventListener('click', function () {
       const sampleSite = state.vault.length > 0
         ? state.vault[0]
         : { domain: 'youtube.com', url: 'https://www.youtube.com' };
-      openOfferPopup(sampleSite, true);
+      openOfferPopup(sampleSite, false);
     });
 
     // Redirect URL helper for LeechBlock NG & Userscript
@@ -736,8 +734,21 @@
     $('btn-offer-close').addEventListener('click', closeOfferPopup);
     $('btn-offer-dismiss').addEventListener('click', closeOfferPopup);
     $('offer-backdrop').addEventListener('click', closeOfferPopup);
-    $('btn-offer-continue').addEventListener('click', function () {
-      closeOfferPopup();
+    $('btn-offer-continue').addEventListener('click', function (e) {
+      const href = $('btn-offer-continue').getAttribute('href');
+      if (!href || href === '#') {
+        e.preventDefault();
+        closeOfferPopup();
+        return;
+      }
+      if (state.offerIsRedirect) {
+        // Explicitly navigate in the same tab so hiding the modal never cancels navigation
+        e.preventDefault();
+        global.location.assign(href);
+      } else {
+        // Preview mode opens in a new tab; wait briefly before hiding modal
+        setTimeout(closeOfferPopup, 120);
+      }
     });
     $('btn-offer-sandbox').addEventListener('click', function () {
       const chosen = state.offerSite;
@@ -755,6 +766,7 @@
 
   function openOfferPopup(site, isRedirectVisit) {
     state.offerSite = site || null;
+    state.offerIsRedirect = Boolean(isRedirectVisit);
     const titleEl = $('offer-title');
     const continueLink = $('btn-offer-continue');
     const dismissBtn = $('btn-offer-dismiss');
@@ -771,11 +783,12 @@
 
       $('offer-continue-domain').textContent = site.domain;
       continueLink.href = buildAllowUrl(site.url, site.domain);
-      // On a redirect visit, open in the same tab so you go smoothly back to the site
-      if (isRedirectVisit) {
+      if (state.offerIsRedirect) {
         continueLink.removeAttribute('target');
+        continueLink.removeAttribute('rel');
       } else {
         continueLink.setAttribute('target', '_blank');
+        continueLink.setAttribute('rel', 'noopener noreferrer');
       }
       continueLink.hidden = false;
       dismissBtn.hidden = true;
@@ -785,7 +798,7 @@
       dismissBtn.hidden = false;
     }
 
-    if (isRedirectVisit) {
+    if (state.offerIsRedirect) {
       document.body.setAttribute('data-redirect-overlay', 'true');
     } else {
       document.body.removeAttribute('data-redirect-overlay');
@@ -799,6 +812,7 @@
     $('offer-popup').hidden = true;
     document.body.removeAttribute('data-redirect-overlay');
     state.offerSite = null;
+    state.offerIsRedirect = false;
   }
 
   /* ========================================================================
@@ -829,6 +843,7 @@
 
     $('bored-overlay').hidden = true;
     $('vault-nudge-toast').hidden = true;
+    $('btn-open-timer-sandbox').hidden = false;
     $('btn-skip-to-work').hidden = true;
     $('btn-skip-to-work').classList.remove('is-ready-pulse');
     $('sandbox-controls').classList.remove('is-collapsed');
@@ -1160,8 +1175,9 @@
       setWhisperText(TAPER_WHISPERS[whisperIdx].text);
     }
 
-    // 6. ONLY ask about doing work AFTER everything has completely faded & settled in flat grey
+    // 6. ONLY show the work pop-up AFTER everything has completely faded & settled in flat grey
     const readyToAskWork = ts.boredom >= 1.0 && state.postFadeElapsed >= POST_FADE_SETTLE_SEC;
+    $('btn-open-timer-sandbox').hidden = readyToAskWork;
     $('btn-skip-to-work').hidden = !readyToAskWork;
     $('btn-skip-to-work').classList.toggle('is-ready-pulse', readyToAskWork);
     if (readyToAskWork && !state.boredOverlayShown && !state.boredOverlayDismissed) {
@@ -1196,7 +1212,12 @@
       $('speed-label').textContent = state.fastPreview ? '3.5×' : '1×';
     });
 
-    // Early escape hatch directly to 5-Minute Rule
+    // Open 5-minute timer anytime from the sandbox HUD
+    $('btn-open-timer-sandbox').addEventListener('click', function () {
+      openBridgeView();
+    });
+
+    // Post-fade CTA to 5-minute timer
     $('btn-skip-to-work').addEventListener('click', function () {
       openBridgeView();
     });
@@ -1283,7 +1304,7 @@
   }
 
   /* ========================================================================
-     VIEW 3: THE 5-MINUTE RULE LAUNCHPAD
+     VIEW 3: 5-MINUTE WORK LAUNCHPAD
      ======================================================================== */
 
   function openBridgeView() {
@@ -1291,20 +1312,10 @@
     const taskInput = $('bridge-task-input');
     taskInput.value = state.taskText || '';
 
-    // Show user's actual parked domains inside checklist
-    const namesEl = $('bridge-vault-names');
-    if (state.vault.length === 0) {
-      namesEl.textContent = 'your distracting sites';
-    } else if (state.vault.length <= 3) {
-      namesEl.textContent = state.vault.map(function (s) { return s.domain; }).join(', ');
-    } else {
-      namesEl.textContent = state.vault.slice(0, 2).map(function (s) { return s.domain; }).join(', ') +
-        ' +' + (state.vault.length - 2) + ' more';
-    }
-
-    // Reset checkboxes cleanly
-    ['chk-tabs', 'chk-window', 'chk-deal'].forEach(function (id) {
-      $(id).checked = false;
+    // Highlight matching suggestion if any
+    document.querySelectorAll('#five-min-suggestions .suggestion-item').forEach(function (btn) {
+      const text = btn.getAttribute('data-suggestion') || '';
+      btn.classList.toggle('is-selected', Boolean(state.taskText) && text === state.taskText);
     });
   }
 
@@ -1314,16 +1325,22 @@
       renderStatsPill();
     });
 
-    $('btn-shrink-task').addEventListener('click', function () {
-      const suggestion = SHRINK_STEPS[state.shrinkIndex % SHRINK_STEPS.length];
-      state.shrinkIndex++;
-      $('bridge-task-input').value = suggestion;
-      state.taskText = suggestion;
-      $('shrink-hint').textContent = 'Smaller = less resistance. You only need to start it.';
+    document.querySelectorAll('#five-min-suggestions .suggestion-item').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const text = btn.getAttribute('data-suggestion') || btn.textContent.trim();
+        $('bridge-task-input').value = text;
+        state.taskText = text;
+        document.querySelectorAll('#five-min-suggestions .suggestion-item').forEach(function (other) {
+          other.classList.toggle('is-selected', other === btn);
+        });
+      });
     });
 
     $('bridge-task-input').addEventListener('input', function (e) {
       state.taskText = e.target.value.trim();
+      document.querySelectorAll('#five-min-suggestions .suggestion-item').forEach(function (btn) {
+        btn.classList.toggle('is-selected', (btn.getAttribute('data-suggestion') || '') === state.taskText);
+      });
     });
 
     $('bridge-task-input').addEventListener('keydown', function (e) {
@@ -1342,7 +1359,7 @@
   }
 
   /* ========================================================================
-     VIEW 4: ACTIVE 5-MINUTE (OR MOMENTUM) FOCUS TIMER
+     VIEW 4: ACTIVE 5-MINUTE FOCUS TIMER
      ======================================================================== */
 
   function updateNoiseButtonUI(isOn) {
@@ -1355,23 +1372,23 @@
   function coachMessageFor(remainingSec, totalSec, isExtension) {
     const ratio = remainingSec / Math.max(1, totalSec);
     if (isExtension) {
-      if (ratio > 0.7) return 'You broke inertia—stay smoothly inside this momentum.';
-      if (ratio > 0.3) return 'Steady progress beats perfection. Keep your focus narrow.';
-      return 'Final stretch. Leave yourself a clean breadcrumb for where to pick up next.';
+      if (ratio > 0.7) return 'Take it one step at a time.';
+      if (ratio > 0.3) return 'Doing well. Stay with it.';
+      return 'Wrapping up soon.';
     }
     if (remainingSec > 240) {
-      return 'First 60 seconds hold 90% of the resistance. Just move imperfectly.';
+      return 'Just get started. It doesn\'t need to be good.';
     }
     if (remainingSec > 150) {
-      return 'Past minute one—activation energy is already dropping.';
+      return 'First minute done. Keep going at your own pace.';
     }
     if (remainingSec > 60) {
-      return 'Halfway through your 5 minutes. Stay right where you are.';
+      return 'About halfway there.';
     }
     if (remainingSec > 20) {
-      return 'Final minute. Notice how much lighter the task feels once started.';
+      return 'Less than a minute left.';
     }
-    return 'Almost there—you kept your word to yourself.';
+    return 'Almost done.';
   }
 
   function startFocusSprint(minutes) {
@@ -1384,15 +1401,15 @@
     state.timerPaused = false;
 
     $('timer-sprint-label').textContent = state.isExtensionSprint
-      ? 'Momentum Sprint (' + minutes + ' min)'
-      : '5-Minute Rule Sprint';
+      ? minutes + '-Minute Timer'
+      : '5-Minute Timer';
 
-    $('timer-task-text').textContent = state.taskText || 'Work imperfectly on the first small step.';
+    $('timer-task-text').textContent = state.taskText || '5 minutes of work';
 
     const vCount = state.vault.length;
     $('timer-vault-chip').textContent = vCount > 0
-      ? '✨ ' + vCount + (vCount === 1 ? ' site set aside' : ' sites set aside')
-      : '✨ Voluntary focus';
+      ? vCount + (vCount === 1 ? ' site set aside' : ' sites set aside')
+      : '5-minute timer';
 
     $('btn-timer-pause').textContent = 'Pause';
     $('timer-substatus').textContent = 'Focusing';
@@ -1501,7 +1518,7 @@
     $('sum-today').textContent = state.stats.minutesToday + 'm';
 
     const n = state.stats.startsToday;
-    $('complete-streak-chip').textContent = n === 1 ? '1 sprint today' : n + ' sprints today';
+    $('complete-streak-chip').textContent = n === 1 ? '1 session today' : n + ' sessions today';
 
     $('unlocked-vault-box').hidden = true;
     renderStatsPill();
@@ -1526,7 +1543,7 @@
       if (state.vault.length === 0) {
         const span = document.createElement('span');
         span.className = 'unlocked-vault__note';
-        span.textContent = 'No links were parked this session—enjoy your break!';
+        span.textContent = 'No sites saved yet. Enjoy your break.';
         list.appendChild(span);
       } else {
         state.vault.forEach(function (item) {

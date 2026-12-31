@@ -42,8 +42,8 @@
         </div>
         <h1 class="hero__title">No hard blockers.<br /><span class="gradient-text">Just a better offer.</span></h1>
         <p class="hero__sub">
-          When a redirect extension (like LeechBlock NG) sends you here from a distracting site, a gentle pop-up offers this soothing fluid sandbox instead.
-          Play as long as it's fun—it slowly fades to boring grey, and only asks about doing 5 minutes of work after everything has faded.
+          When a redirect sends you here from a distracting site, a quick pop-up offers this fluid sandbox instead.
+          Play for a bit while it slowly fades to grey, then try 5 minutes of work when you're ready.
         </p>
       </div>
 
@@ -120,11 +120,15 @@
           </div>
         </div>
 
-        <!-- Primary action (normal visit: straight to sandbox, no pop-up) -->
-        <div class="intake-actions">
+        <!-- Primary actions: open sandbox OR jump straight to the 5-minute timer -->
+        <div class="intake-actions intake-actions--split">
           <button id="btn-launch-sandbox" type="button" class="btn btn--primary btn--xl">
             <span id="launch-btn-label">Open Fluid Sandbox</span>
             <span class="btn__arrow" aria-hidden="true">→</span>
+          </button>
+          <button id="btn-intake-start-timer" type="button" class="btn btn--secondary btn--xl">
+            <span>Start 5-Minute Timer</span>
+            <span aria-hidden="true">⏱</span>
           </button>
         </div>
         <p id="intake-error" class="inline-error" role="alert" hidden></p>
@@ -186,19 +190,19 @@
       <div class="offer-card__banner" aria-hidden="true">
         <div class="offer-swirl offer-swirl--1"></div>
         <div class="offer-swirl offer-swirl--2"></div>
-        <span class="offer-card__pill">Optional stress-relief pause · Never locked</span>
+        <span class="offer-card__pill">Optional break · No lockouts</span>
         <button id="btn-offer-close" type="button" class="offer-close" aria-label="Close pop-up">×</button>
       </div>
       <div class="offer-card__body">
         <h2 id="offer-title" class="offer-card__title">Heading to <span id="offer-domain" class="offer-domain">youtube.com</span>?</h2>
         <p id="offer-copy" class="offer-card__copy">
-          Need a breather? Before you scroll, want to unwind in a soothing <strong>neon fluid sandbox</strong> instead? Zero lockouts—you're free to continue anytime.
+          Want to unwind in a <strong>fluid sandbox</strong> for a minute before scrolling? Zero lockouts, you're free to continue anytime.
         </p>
         <div class="offer-card__actions">
           <button id="btn-offer-sandbox" type="button" class="btn btn--primary btn--lg">
             <span>✦ Go to Fluid Sandbox instead</span>
           </button>
-          <a id="btn-offer-continue" href="#" target="_blank" rel="noopener noreferrer" class="btn btn--ghost offer-continue">
+          <a id="btn-offer-continue" href="#" class="btn btn--ghost offer-continue">
             No thanks, open <span id="offer-continue-domain">youtube.com</span> anyway →
           </a>
           <button id="btn-offer-dismiss" type="button" class="btn btn--ghost offer-continue" hidden>
@@ -227,7 +231,7 @@
           <span id="hud-vault-text">Sites: 0</span>
         </button>
         <div id="vault-nudge-toast" class="hud-toast" hidden>
-          <p class="hud-toast__copy">You're never locked out—stay here to unwind, or open any site:</p>
+          <p class="hud-toast__copy">Would you like to open this website instead of the fluid simulation</p>
           <div id="hud-open-links" class="hud-toast__links"></div>
         </div>
       </div>
@@ -251,21 +255,24 @@
       </div>
 
       <div class="hud-right">
-        <button id="btn-sandbox-audio" type="button" class="hud-icon-btn" aria-pressed="true" title="Toggle tactile chimes">
+        <button id="btn-sandbox-audio" type="button" class="hud-icon-btn" aria-pressed="true" title="Toggle chimes">
           <span id="audio-icon" aria-hidden="true">🔊</span>
         </button>
-        <button id="btn-speed-toggle" type="button" class="hud-pill hud-pill--subtle" aria-pressed="false" title="Speed up the fading process (3x preview)">
+        <button id="btn-speed-toggle" type="button" class="hud-pill hud-pill--subtle" aria-pressed="false" title="Speed up fading (3.5x)">
           <span id="speed-label">1×</span>
         </button>
+        <button id="btn-open-timer-sandbox" type="button" class="hud-pill hud-pill--subtle" title="Open the 5-minute work timer">
+          ⏱ 5m Timer
+        </button>
         <button id="btn-skip-to-work" type="button" class="hud-pill hud-pill--action" hidden>
-          Ready → 5-Min Rule
+          Work for 5 minutes
         </button>
       </div>
     </header>
 
-    <!-- Ambient boredom commentary -->
+    <!-- Ambient calm prompt -->
     <div id="taper-whisper" class="taper-whisper" aria-live="polite">
-      Swirl anywhere. Trade the scroll spiral for a moment of fluid.
+      Go ahead, play with the fluid and let your mind decompress.
     </div>
 
     <!-- Floating Sandbox Controls Dock (progressively drains, locks & disappears) -->
@@ -337,25 +344,24 @@
 
       <!-- Shown once all controls have drained away -->
       <div id="dock-empty-msg" class="dock-empty-msg" hidden>
-        Color drained. Controls locked. Just quiet grey fluid.
+        Color and controls have faded out.
       </div>
     </aside>
 
     <!-- Gentle Post-Fade Pop-Up (ONLY appears after everything has completely faded!) -->
     <div id="bored-overlay" class="bored-overlay" hidden>
       <div class="bored-card">
-        <p class="bored-card__eyebrow">Completely faded</p>
-        <h2 class="bored-card__title">Would you like to do five minutes of work?</h2>
+        <p class="bored-card__eyebrow">Sandbox faded</p>
+        <h2 class="bored-card__title">Ready to work for 5 minutes?</h2>
         <p class="bored-card__copy">
-          Everything has faded to flat grey. Now that the urge has quieted down, want to switch gears and try just
-          <strong>five minutes of work</strong>? You can stop guilt-free when the timer ends.
+          You only have to do <strong>5 minutes</strong>. When the timer ends, you can stop if you want.
         </p>
         <div class="bored-card__actions">
           <button id="btn-enter-bridge" type="button" class="btn btn--warm btn--lg">
-            Yes, guide me into 5 minutes of work →
+            Work for 5 minutes →
           </button>
           <button id="btn-linger-grey" type="button" class="btn btn--muted-link">
-            Not yet — stay here a little longer
+            Stay here a little longer
           </button>
         </div>
       </div>
@@ -363,73 +369,67 @@
   </section>
 
   <!-- =========================================================
-       VIEW 3: THE 5-MINUTE RULE LAUNCHPAD (WARM FOCUS PALETTE)
+       VIEW 3: 5-MINUTE WORK LAUNCHPAD
        ========================================================= -->
-  <section id="view-bridge" class="view view--focus" aria-label="Five-minute rule preparation" hidden>
+  <section id="view-bridge" class="view view--focus" aria-label="Five-minute timer setup" hidden>
     <div class="focus-shell">
       <header class="focus-topbar">
         <div class="brand brand--focus">
           <span class="brand__mark brand__mark--focus" aria-hidden="true"></span>
           <span class="brand__name">Stillwater</span>
         </div>
-        <button id="btn-back-intake" type="button" class="focus-text-btn">← Change distractions</button>
+        <button id="btn-back-intake" type="button" class="focus-text-btn">← Back to home</button>
       </header>
 
       <div class="focus-card">
-        <div class="focus-badge">The 5-Minute Rule</div>
-        <h1 class="focus-title">Only commit to five messy minutes.</h1>
+        <div class="focus-badge">5-Minute Timer</div>
+        <h1 class="focus-title">Start with just 5 minutes.</h1>
         <p class="focus-lead">
-          Your brain resists big projects, not tiny starts. Make a deal with yourself: work on one small piece for
-          <strong>5 minutes</strong>. When the chime rings, you have complete, guilt-free permission to stop.
+          Pick one small thing to do for <strong>5 minutes</strong>. When the timer goes off, you're free to stop or keep going.
         </p>
 
-        <!-- Micro-task refinement -->
+        <!-- Task input -->
         <div class="micro-task-box">
           <div class="micro-task-box__head">
-            <label for="bridge-task-input" class="focus-label">Your 5-minute micro-step</label>
-            <button id="btn-shrink-task" type="button" class="shrink-btn" title="Get an even smaller first step">
-              Shrink it smaller ↻
-            </button>
+            <label for="bridge-task-input" class="focus-label">What do you want to work on?</label>
           </div>
           <input
             id="bridge-task-input"
             type="text"
             class="focus-input"
             maxlength="140"
-            placeholder="What is the tiniest possible first action?"
+            placeholder="Optional: type a quick task or pick a suggestion below"
           />
-          <p id="shrink-hint" class="shrink-hint">
-            Tip: "Write 3 ugly bullet points" beats "Finish the essay."
-          </p>
         </div>
 
-        <!-- 3-step quick checklist -->
-        <div class="ritual-list" role="group" aria-label="Quick launch checklist">
-          <label class="ritual-item">
-            <input type="checkbox" class="ritual-check" id="chk-tabs" />
-            <span class="ritual-box" aria-hidden="true"></span>
-            <span class="ritual-text">
-              Set aside distracting tabs (<span id="bridge-vault-names" class="vault-inline">your distracting sites</span>) for just 5 minutes
-            </span>
-          </label>
-          <label class="ritual-item">
-            <input type="checkbox" class="ritual-check" id="chk-window" />
-            <span class="ritual-box" aria-hidden="true"></span>
-            <span class="ritual-text">Open the exact document, app, or notebook you need</span>
-          </label>
-          <label class="ritual-item">
-            <input type="checkbox" class="ritual-check" id="chk-deal" />
-            <span class="ritual-box" aria-hidden="true"></span>
-            <span class="ritual-text">Honest deal: I can stop at 0:00 with zero guilt</span>
-          </label>
+        <!-- Clickable 5-minute task suggestions -->
+        <div class="suggestions-block">
+          <div class="suggestions-heading">Things you can do in 5 minutes (click one to use it):</div>
+          <div id="five-min-suggestions" class="suggestion-list" role="list">
+            <button type="button" class="suggestion-item" data-suggestion="Set aside distracting tabs and open your work file">
+              Set aside distracting tabs and open your work file
+            </button>
+            <button type="button" class="suggestion-item" data-suggestion="Send an email or message you've been putting off">
+              Send an email or message you've been putting off
+            </button>
+            <button type="button" class="suggestion-item" data-suggestion="Write two rough sentences for an essay or doc">
+              Write two rough sentences for an essay or doc
+            </button>
+            <button type="button" class="suggestion-item" data-suggestion="Do the first couple of homework or practice questions">
+              Do the first couple of homework or practice questions
+            </button>
+            <button type="button" class="suggestion-item" data-suggestion="Read 2 pages or skim over your notes">
+              Read 2 pages or skim over your notes
+            </button>
+          </div>
         </div>
 
         <div class="bridge-actions">
           <button id="btn-start-five" type="button" class="btn btn--sage btn--xl">
-            Start 5:00 Focus Sprint
+            Start 5:00 Timer
           </button>
           <p class="bridge-subnote">
-            You can switch to your work window—the live countdown stays visible in this browser tab's title.
+            You can switch to another tab and see the countdown in this tab's title.
           </p>
         </div>
       </div>
@@ -437,7 +437,7 @@
   </section>
 
   <!-- =========================================================
-       VIEW 4: ACTIVE 5-MINUTE FOCUS SPRINT
+       VIEW 4: ACTIVE 5-MINUTE FOCUS TIMER
        ========================================================= -->
   <section id="view-timer" class="view view--focus" aria-label="Five-minute focus timer" hidden>
     <div class="focus-shell focus-shell--narrow">
@@ -446,11 +446,11 @@
           <span class="brand__mark brand__mark--focus" aria-hidden="true"></span>
           <span class="brand__name">Stillwater</span>
         </div>
-        <div id="timer-vault-chip" class="focus-vault-chip">✨ Voluntary focus</div>
+        <div id="timer-vault-chip" class="focus-vault-chip">5-minute timer</div>
       </header>
 
       <div class="timer-card">
-        <div id="timer-sprint-label" class="focus-badge">5-Minute Rule Sprint</div>
+        <div id="timer-sprint-label" class="focus-badge">5-Minute Timer</div>
 
         <div class="ring-wrap">
           <svg class="progress-ring" viewBox="0 0 240 240" aria-hidden="true">
@@ -464,12 +464,12 @@
         </div>
 
         <div class="active-task-pill">
-          <span class="active-task-pill__kicker">Current tiny step</span>
-          <div id="timer-task-text" class="active-task-pill__text">Just start messy.</div>
+          <span class="active-task-pill__kicker">Working on</span>
+          <div id="timer-task-text" class="active-task-pill__text">5 minutes of work</div>
         </div>
 
         <p id="timer-coach" class="timer-coach" aria-live="polite">
-          The first 60 seconds carry 90% of the friction. Keep going imperfectly.
+          Just get started. It doesn't need to be good.
         </p>
 
         <div class="timer-controls">
@@ -477,12 +477,12 @@
           <button id="btn-focus-noise" type="button" class="btn btn--focus-outline" aria-pressed="false">
             Brown Noise: Off
           </button>
-          <button id="btn-timer-done-early" type="button" class="btn btn--focus-ghost">Complete Now</button>
+          <button id="btn-timer-done-early" type="button" class="btn btn--focus-ghost">Finish Now</button>
         </div>
 
         <div class="timer-footer">
           <button id="btn-relapse-taper" type="button" class="focus-text-btn">
-            Urge spiked? Return to fading sandbox
+            Need a break? Back to the fluid sandbox
           </button>
         </div>
       </div>
@@ -490,43 +490,43 @@
   </section>
 
   <!-- =========================================================
-       VIEW 5: 5-MINUTE COMPLETION & MOMENTUM CHECK-IN
+       VIEW 5: 5-MINUTE COMPLETION CHECK-IN
        ========================================================= -->
-  <section id="view-complete" class="view view--focus" aria-label="Five-minute rule check-in" hidden>
+  <section id="view-complete" class="view view--focus" aria-label="Five-minute timer complete" hidden>
     <div class="focus-shell focus-shell--narrow">
       <header class="focus-topbar">
         <div class="brand brand--focus">
           <span class="brand__mark brand__mark--focus" aria-hidden="true"></span>
           <span class="brand__name">Stillwater</span>
         </div>
-        <div id="complete-streak-chip" class="focus-vault-chip">1 sprint today</div>
+        <div id="complete-streak-chip" class="focus-vault-chip">1 session today</div>
       </header>
 
       <div class="complete-card">
         <div class="complete-check" aria-hidden="true">✓</div>
-        <h1 class="focus-title">You cleared the 5-minute wall.</h1>
+        <h1 class="focus-title">5 minutes done.</h1>
         <p class="focus-lead">
-          The hardest part—starting—is already done. Check in honestly with yourself: now that you're moving, what feels right?
+          Nice work getting started. You can keep going if you're in a good groove, or take a break now.
         </p>
 
         <div class="summary-strip">
           <div class="summary-stat">
             <span id="sum-minutes" class="summary-stat__val">5m</span>
-            <span class="summary-stat__label">Focused this session</span>
+            <span class="summary-stat__label">This session</span>
           </div>
           <div class="summary-stat">
             <span id="sum-parked" class="summary-stat__val">0</span>
-            <span class="summary-stat__label">Distractions resisted</span>
+            <span class="summary-stat__label">Sites set aside</span>
           </div>
           <div class="summary-stat">
             <span id="sum-today" class="summary-stat__val">5m</span>
-            <span class="summary-stat__label">Focused today</span>
+            <span class="summary-stat__label">Total today</span>
           </div>
         </div>
 
-        <!-- Primary choice: Keep momentum going -->
+        <!-- Keep going -->
         <div class="momentum-box">
-          <div class="momentum-box__label">Ride the momentum (most people keep going!)</div>
+          <div class="momentum-box__label">Want to keep going?</div>
           <div class="momentum-btns">
             <button type="button" class="btn btn--sage" data-extend="5">+5 min</button>
             <button type="button" class="btn btn--sage" data-extend="10">+10 min</button>
@@ -534,20 +534,20 @@
           </div>
         </div>
 
-        <!-- Secondary honest choices -->
+        <!-- Stop or go home -->
         <div class="complete-secondary">
           <button id="btn-unlock-vault" type="button" class="btn btn--focus-outline">
-            Take a guilt-free break (open my sites)
+            Take a break (open my sites)
           </button>
           <button id="btn-new-session" type="button" class="btn btn--focus-ghost">
-            Done — back to home
+            Back to home
           </button>
         </div>
 
-        <!-- Voluntary break drawer (honors the 5-minute contract!) -->
+        <!-- Voluntary break drawer -->
         <div id="unlocked-vault-box" class="unlocked-vault" hidden>
           <p class="unlocked-vault__note">
-            Deal honored. You put in your 5 minutes—here are your sites if you genuinely want a break:
+            Here are your sites if you'd like to take a break:
           </p>
           <div id="unlocked-links" class="unlocked-links"></div>
         </div>
