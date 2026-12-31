@@ -13,6 +13,7 @@
 
   const STORAGE_VAULT_KEY = 'stillwater_vault_v1';
   const STORAGE_STATS_KEY = 'stillwater_stats_v1';
+  const STORAGE_BOUNCE_KEY = 'stillwater_last_open_v1';
   const RING_CIRCUMFERENCE = 2 * Math.PI * 106; // matches r="106" in index.html
 
   const QUICK_SITES = [
@@ -278,10 +279,12 @@
 
     const parsed = parseDistractionInput(rawSite);
     const site = parsed.length > 0 ? parsed[0] : null;
+    const hasAllowInParam = /stillwater-allow|stillwater_allow=1/i.test(rawSite);
     return {
       isRedirect: hasRedirectFlag || hasSourceParam,
       autostart: autostart,
-      site: site
+      site: site,
+      bouncedFromAllow: hasAllowInParam
     };
   }
 
@@ -741,6 +744,14 @@
         closeOfferPopup();
         return;
       }
+      // Record that the user just chose to continue so we can detect if LeechBlock bounces them back
+      try {
+        localStorage.setItem(STORAGE_BOUNCE_KEY, JSON.stringify({
+          domain: state.offerSite ? state.offerSite.domain : '',
+          at: Date.now()
+        }));
+      } catch (err) {}
+
       if (state.offerIsRedirect) {
         // Explicitly navigate in the same tab so hiding the modal never cancels navigation
         e.preventDefault();
@@ -764,12 +775,13 @@
     });
   }
 
-  function openOfferPopup(site, isRedirectVisit) {
+  function openOfferPopup(site, isRedirectVisit, bouncedByBlocker) {
     state.offerSite = site || null;
     state.offerIsRedirect = Boolean(isRedirectVisit);
     const titleEl = $('offer-title');
     const continueLink = $('btn-offer-continue');
     const dismissBtn = $('btn-offer-dismiss');
+    const guideBox = $('offer-blocker-guide');
 
     if (site && site.domain) {
       titleEl.textContent = '';
@@ -782,6 +794,19 @@
       titleEl.appendChild(document.createTextNode('?'));
 
       $('offer-continue-domain').textContent = site.domain;
+      $('offer-guide-domain').textContent = site.domain;
+      $('offer-guide-domain-2').textContent = site.domain;
+
+      if (bouncedByBlocker) {
+        $('offer-continue-prefix').textContent = 'Open ';
+        $('offer-continue-suffix').textContent = ' now →';
+        guideBox.hidden = false;
+      } else {
+        $('offer-continue-prefix').textContent = 'No thanks, open ';
+        $('offer-continue-suffix').textContent = ' anyway →';
+        guideBox.hidden = true;
+      }
+
       continueLink.href = buildAllowUrl(site.url, site.domain);
       if (state.offerIsRedirect) {
         continueLink.removeAttribute('target');
@@ -794,6 +819,7 @@
       dismissBtn.hidden = true;
     } else {
       titleEl.textContent = 'Want to unwind in the sandbox instead?';
+      guideBox.hidden = !bouncedByBlocker;
       continueLink.hidden = true;
       dismissBtn.hidden = false;
     }
@@ -805,11 +831,16 @@
     }
 
     $('offer-popup').hidden = false;
-    $('btn-offer-sandbox').focus();
+    if (bouncedByBlocker && !continueLink.hidden) {
+      continueLink.focus();
+    } else {
+      $('btn-offer-sandbox').focus();
+    }
   }
 
   function closeOfferPopup() {
     $('offer-popup').hidden = true;
+    $('offer-blocker-guide').hidden = true;
     document.body.removeAttribute('data-redirect-overlay');
     state.offerSite = null;
     state.offerIsRedirect = false;
@@ -1575,6 +1606,24 @@
      BOOTSTRAP
      ======================================================================== */
 
+  function wasRecentlyBounced(site) {
+    try {
+      const raw = localStorage.getItem(STORAGE_BOUNCE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      const ageMs = Date.now() - (Number(data.at) || 0);
+      if (ageMs < 0 || ageMs > 12000) {
+        localStorage.removeItem(STORAGE_BOUNCE_KEY);
+        return false;
+      }
+      if (!site || !data.domain || data.domain === site.domain) {
+        localStorage.removeItem(STORAGE_BOUNCE_KEY);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function handleDeepLinkLaunch() {
     try {
       const redirectInfo = detectRedirect(global.location && global.location.search);
@@ -1591,8 +1640,8 @@
       if (redirectInfo.autostart) {
         launchSandbox(undefined, redirectInfo.site);
       } else if (redirectInfo.isRedirect) {
-        // Redirected visit: immediately show the optional sandbox offer pop-up
-        openOfferPopup(redirectInfo.site, true);
+        const bounced = Boolean(redirectInfo.bouncedFromAllow) || wasRecentlyBounced(redirectInfo.site);
+        openOfferPopup(redirectInfo.site, true, bounced);
       }
     } catch (e) {}
   }

@@ -740,6 +740,40 @@ body[data-redirect-overlay="true"] .offer-popup__backdrop {
   color: #ffffff;
 }
 
+.offer-guide {
+  margin-bottom: 18px;
+  padding: 14px 15px;
+  border-radius: 14px;
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(103, 232, 249, 0.28);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: #d6e4f0;
+}
+
+.offer-guide__title {
+  font-weight: 700;
+  color: #67e8f9;
+  margin-bottom: 5px;
+}
+
+.offer-guide__text {
+  margin: 0 0 8px;
+  color: #b7c4d8;
+}
+
+.offer-guide__steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.offer-guide__steps strong {
+  color: #ffffff;
+}
+
 .inline-error {
   margin: 10px 0 0;
   text-align: center;

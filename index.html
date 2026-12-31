@@ -198,12 +198,26 @@
         <p id="offer-copy" class="offer-card__copy">
           Want to unwind in a <strong>fluid sandbox</strong> for a minute before scrolling? Zero lockouts, you're free to continue anytime.
         </p>
+
+        <!-- Shown automatically if LeechBlock bounces the user back after clicking "No thanks" -->
+        <div id="offer-blocker-guide" class="offer-guide" hidden>
+          <div class="offer-guide__title">Looks like LeechBlock sent you back</div>
+          <p class="offer-guide__text">
+            Websites aren't allowed to pause browser extensions directly. To open <strong id="offer-guide-domain">this site</strong>:
+          </p>
+          <ol class="offer-guide__steps">
+            <li>Click the <strong>green L (LeechBlock)</strong> icon in your browser's top-right toolbar.</li>
+            <li>Click <strong>Override</strong> in the dropdown menu to pause blocking.</li>
+            <li>Come back here and click <strong>Open <span id="offer-guide-domain-2">this site</span></strong> below.</li>
+          </ol>
+        </div>
+
         <div class="offer-card__actions">
           <button id="btn-offer-sandbox" type="button" class="btn btn--primary btn--lg">
             <span>✦ Go to Fluid Sandbox instead</span>
           </button>
           <a id="btn-offer-continue" href="#" class="btn btn--ghost offer-continue">
-            No thanks, open <span id="offer-continue-domain">youtube.com</span> anyway →
+            <span id="offer-continue-prefix">No thanks, open </span><span id="offer-continue-domain">youtube.com</span><span id="offer-continue-suffix"> anyway →</span>
           </a>
           <button id="btn-offer-dismiss" type="button" class="btn btn--ghost offer-continue" hidden>
             No thanks, close pop-up
