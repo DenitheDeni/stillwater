@@ -467,12 +467,12 @@
         '  // Lift deep obsidian background into flat dull grey as boredom approaches 1.0',
         '  vec3 vividBg = vec3(0.024, 0.027, 0.043);',
         '  vec3 boringBg = vec3(0.325, 0.325, 0.325);',
-        '  vec3 bg = mix(vividBg, boringBg, smoothstep(0.30, 0.96, uBoredom));',
-        '  // Compress contrast so strokes become faint, unrewarding grey smudges',
-        '  float fluidVisibility = mix(1.0, 0.24, smoothstep(0.45, 1.0, uBoredom));',
+        '  vec3 bg = mix(vividBg, boringBg, smoothstep(0.45, 0.99, uBoredom));',
+        '  // Compress contrast so strokes become faint, unrewarding grey smudges near the end',
+        '  float fluidVisibility = mix(1.0, 0.24, smoothstep(0.55, 1.0, uBoredom));',
         '  vec3 finalCol = bg + desat * fluidVisibility;',
-        '  // Flatten dynamic range toward matte mid-grey at extreme boredom',
-        '  finalCol = mix(finalCol, vec3(0.36 + luma * 0.12), smoothstep(0.72, 1.0, uBoredom) * 0.55);',
+        '  // Flatten dynamic range toward matte mid-grey only at the very end',
+        '  finalCol = mix(finalCol, vec3(0.36 + luma * 0.12), smoothstep(0.84, 1.0, uBoredom) * 0.55);',
         '  gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), 1.0);',
         '}'
       ].join('\n');
@@ -1059,16 +1059,16 @@
      */
     setTaperProgress(t) {
       const b = clamp(t, 0, 1);
-      // Smooth saturation curve: stays vibrant briefly, then steadily drains to 0 by t = 0.78
-      const sat = clamp(1 - Math.pow(clamp((b - 0.12) / 0.68, 0, 1), 1.15), 0, 1);
-      const glowCap = clamp(1 - clamp((b - 0.14) / 0.42, 0, 1), 0, 1);
-      const curlMax = lerp(38, 0, clamp((b - 0.18) / 0.56, 0, 1));
-      const forceScale = lerp(1.0, 0.14, Math.pow(b, 0.9));
+      // Smooth saturation curve: stays vivid early, holds gentle color past 20% left, hits 0 right at the end
+      const sat = clamp(1 - Math.pow(clamp((b - 0.22) / 0.76, 0, 1), 1.25), 0, 1);
+      const glowCap = clamp(1 - clamp((b - 0.20) / 0.50, 0, 1), 0, 1);
+      const curlMax = lerp(38, 0, clamp((b - 0.24) / 0.62, 0, 1));
+      const forceScale = lerp(1.0, 0.14, Math.pow(b, 0.95));
       const radiusScale = lerp(1.0, 0.46, b);
 
       // Dissipation rises significantly so motion turns heavy, sluggish & fleeting
-      const velocityDissipation = lerp(0.35, 3.6, Math.pow(b, 1.35));
-      const dyeDissipation = lerp(0.52, 2.4, Math.pow(b, 1.25));
+      const velocityDissipation = lerp(0.35, 3.6, Math.pow(b, 1.4));
+      const dyeDissipation = lerp(0.52, 2.4, Math.pow(b, 1.3));
 
       this.taper.boredom = b;
       this.taper.saturation = sat;
@@ -1078,13 +1078,13 @@
       this.taper.radiusScale = radiusScale;
       this.taper.velocityDissipation = velocityDissipation;
       this.taper.dyeDissipation = dyeDissipation;
-      this.taper.ambientAllowed = b < 0.62;
+      this.taper.ambientAllowed = b < 0.72;
     }
 
-    addSplat(x, y, dx, dy, intensity) {
+    addSplat(x, y, dx, dy, intensity, explicitColor) {
       const b = this.taper.boredom;
-      const baseColor = pickPaletteColor(this.palette, this.hueClock);
-      const brightness = lerp(0.88, 0.24, b) * (intensity || 1.0);
+      const baseColor = explicitColor || pickPaletteColor(this.palette, this.hueClock);
+      const brightness = lerp(0.72, 0.24, b) * (intensity || 1.0);
       const color = [
         baseColor[0] * brightness,
         baseColor[1] * brightness,
@@ -1101,25 +1101,89 @@
     }
 
     /**
-     * Multi-directional swirling burst (used for Burst button & URL dissolve!)
+     * Multi-directional swirling burst with offset rays so colors stay distinct
+     * instead of adding up to a single overexposed bright blob.
      */
     burst(cx, cy, count) {
-      const n = count || 9;
+      const n = count || 6;
       const originX = typeof cx === 'number' ? cx : 0.2 + Math.random() * 0.6;
       const originY = typeof cy === 'number' ? cy : 0.22 + Math.random() * 0.56;
-      const speed = 720 * this.taper.forceScale;
+      const speed = 640 * this.taper.forceScale;
+      const pal = PALETTES[this.palette] || PALETTES.prism;
 
       for (let i = 0; i < n; i++) {
-        const angle = (i / n) * Math.PI * 2 + Math.random() * 0.35;
-        this.hueClock += 0.37;
-        const vx = Math.cos(angle) * speed * (0.7 + Math.random() * 0.5);
-        const vy = Math.sin(angle) * speed * (0.7 + Math.random() * 0.5);
-        this.addSplat(originX, originY, vx, vy, 1.35);
+        const angle = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+        const offsetX = clamp(originX + Math.cos(angle) * 0.035, 0.05, 0.95);
+        const offsetY = clamp(originY + Math.sin(angle) * 0.035, 0.05, 0.95);
+        const col = pal[i % pal.length];
+        const vx = Math.cos(angle) * speed * (0.7 + Math.random() * 0.45);
+        const vy = Math.sin(angle) * speed * (0.7 + Math.random() * 0.45);
+        this.addSplat(offsetX, offsetY, vx, vy, 0.58, col);
       }
 
       if (this.fxCtx && this.userGlow && this.taper.glowCap > 0.1) {
-        const col = pickPaletteColor(this.palette, this.hueClock);
-        this.spawnSparks(originX, originY, 0, 0, col, 18);
+        const col = pal[Math.floor(Math.random() * pal.length)];
+        this.spawnSparks(originX, originY, 0, 0, col, 12);
+      }
+    }
+
+    /**
+     * Spawns multiple separate, distinctly colored splashes across the canvas
+     * (used for the "Random" button) with balanced brightness so every hue shows clearly.
+     */
+    randomSplashes() {
+      const pal = (PALETTES[this.palette] || PALETTES.prism).slice();
+      // Mix in extra rich contrasting hues if palette has fewer than 5 colors
+      const extraHues = [
+        [0.14, 0.88, 0.94],
+        [0.95, 0.32, 0.62],
+        [0.98, 0.72, 0.20],
+        [0.34, 0.92, 0.56],
+        [0.58, 0.38, 0.98]
+      ];
+      while (pal.length < 5) {
+        pal.push(extraHues[pal.length % extraHues.length]);
+      }
+
+      // Shuffle palette colors so each splash gets a different color
+      for (let i = pal.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pal[i];
+        pal[i] = pal[j];
+        pal[j] = tmp;
+      }
+
+      // 5 spaced-out zones across the screen so colors don't overlap into white
+      const zones = [
+        [0.24, 0.32],
+        [0.74, 0.30],
+        [0.50, 0.48],
+        [0.28, 0.68],
+        [0.72, 0.66]
+      ];
+      const count = 4 + Math.floor(Math.random() * 2); // 4 or 5 distinct splashes
+      const speed = 620 * this.taper.forceScale;
+
+      for (let i = 0; i < count; i++) {
+        const z = zones[i];
+        const x = clamp(z[0] + (Math.random() - 0.5) * 0.14, 0.12, 0.88);
+        const y = clamp(z[1] + (Math.random() - 0.5) * 0.14, 0.14, 0.84);
+        const col = pal[i % pal.length];
+        const baseAngle = Math.random() * Math.PI * 2;
+
+        // 2 opposing/angled ribbons per splash for rich swirls without white blowout
+        for (let r = 0; r < 2; r++) {
+          const ang = baseAngle + r * (Math.PI * 0.85 + Math.random() * 0.4);
+          const ox = clamp(x + Math.cos(ang) * 0.02, 0.06, 0.94);
+          const oy = clamp(y + Math.sin(ang) * 0.02, 0.06, 0.94);
+          const vx = Math.cos(ang) * speed * (0.75 + Math.random() * 0.45);
+          const vy = Math.sin(ang) * speed * (0.75 + Math.random() * 0.45);
+          this.addSplat(ox, oy, vx, vy, 0.62, col);
+        }
+
+        if (this.fxCtx && this.userGlow && this.taper.glowCap > 0.1) {
+          this.spawnSparks(x, y, 0, 0, col, 6);
+        }
       }
     }
 

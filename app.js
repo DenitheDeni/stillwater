@@ -13,6 +13,9 @@
 
   const STORAGE_VAULT_KEY = 'stillwater_vault_v1';
   const STORAGE_STATS_KEY = 'stillwater_stats_v1';
+  const STORAGE_HISTORY_KEY = 'stillwater_history_v1';
+  const STORAGE_WEEKLY_SEEN_KEY = 'stillwater_weekly_seen_v1';
+  const STORAGE_WEEKLY_AUTO_KEY = 'stillwater_weekly_auto_v1';
   const STORAGE_BOUNCE_KEY = 'stillwater_last_open_v1';
   const RING_CIRCUMFERENCE = 2 * Math.PI * 106; // matches r="106" in index.html
 
@@ -49,12 +52,164 @@
     return v < min ? min : v > max ? max : v;
   }
 
-  function todayKey() {
-    const d = new Date();
+  function dateToKey(d) {
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     return y + '-' + m + '-' + day;
+  }
+
+  function todayKey() {
+    return dateToKey(new Date());
+  }
+
+  const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  function getWeekDates(referenceDate, weekOffset) {
+    const ref = referenceDate ? new Date(referenceDate.getTime()) : new Date();
+    const todayStr = dateToKey(ref);
+    const offsetFromMon = (ref.getDay() + 6) % 7; // Mon=0 .. Sun=6
+    const monday = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate() - offsetFromMon + (weekOffset || 0) * 7);
+
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+      const key = dateToKey(d);
+      days.push({
+        key: key,
+        label: SHORT_DAYS[i],
+        isToday: key === todayStr
+      });
+    }
+
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    const rangeLabel = SHORT_MONTHS[monday.getMonth()] + ' ' + monday.getDate() +
+      ' - ' + SHORT_MONTHS[sunday.getMonth()] + ' ' + sunday.getDate();
+
+    return {
+      weekId: days[0].key,
+      rangeLabel: rangeLabel,
+      days: days
+    };
+  }
+
+  function computeWeeklySummary(history, referenceDate, weekOffset) {
+    const week = getWeekDates(referenceDate, weekOffset || 0);
+    const safeHistory = history && typeof history === 'object' ? history : {};
+
+    let totalMinutes = 0;
+    let totalSessions = 0;
+    let totalSandboxUses = 0;
+    let activeDays = 0;
+    const taskSet = new Set();
+    const tasks = [];
+
+    const dayRows = week.days.map(function (d) {
+      const entry = safeHistory[d.key] || {};
+      const mins = Number(entry.minutes) || 0;
+      const sessions = Number(entry.sessions) || 0;
+      const sandboxUses = Number(entry.sandboxUses) || 0;
+
+      totalMinutes += mins;
+      totalSessions += sessions;
+      totalSandboxUses += sandboxUses;
+      if (mins > 0 || sessions > 0 || sandboxUses > 0) activeDays++;
+
+      if (Array.isArray(entry.tasks)) {
+        entry.tasks.forEach(function (t) {
+          const clean = String(t || '').trim();
+          if (clean && !taskSet.has(clean) && tasks.length < 6) {
+            taskSet.add(clean);
+            tasks.push(clean);
+          }
+        });
+      }
+
+      return {
+        key: d.key,
+        label: d.label,
+        isToday: d.isToday,
+        minutes: mins,
+        sessions: sessions,
+        sandboxUses: sandboxUses
+      };
+    });
+
+    let praiseTitle = '';
+    let praiseBody = '';
+    let note = '';
+
+    if (totalSessions >= 7 || totalMinutes >= 60) {
+      praiseTitle = 'You had a great week.';
+      praiseBody = 'You focused for ' + totalMinutes + ' minutes across ' + totalSessions + ' ' +
+        (totalSessions === 1 ? 'session' : 'sessions') + ' on ' + activeDays + ' ' +
+        (activeDays === 1 ? 'day' : 'days') + '. Following through when distractions are right there takes real effort, so genuinely well done.';
+      note = 'Keep whatever rhythm worked for you this week. Small starts really add up.';
+    } else if (totalSessions >= 3 || totalMinutes >= 20) {
+      praiseTitle = 'Really solid week.';
+      praiseBody = 'You put in ' + totalMinutes + ' minutes across ' + totalSessions + ' ' +
+        (totalSessions === 1 ? 'session' : 'sessions') + ' on ' + activeDays + ' ' +
+        (activeDays === 1 ? 'day' : 'days') + '. Showing up steadily like that is something to feel good about.';
+      note = 'Even short 5-minute sessions build the habit of getting started.';
+    } else if (totalSessions >= 1 || totalMinutes >= 1) {
+      praiseTitle = 'You showed up this week.';
+      praiseBody = 'You put in ' + totalMinutes + ' minutes across ' + totalSessions + ' ' +
+        (totalSessions === 1 ? 'session' : 'sessions') + '. Getting started when you would rather scroll is a real win, and every time makes the next start a bit easier.';
+      note = 'You do not need a perfect week for your progress to count.';
+    } else if (totalSandboxUses >= 1) {
+      praiseTitle = 'You paused before scrolling.';
+      praiseBody = 'You chose the fluid sandbox ' + totalSandboxUses + ' ' +
+        (totalSandboxUses === 1 ? 'time' : 'times') + ' this week instead of jumping straight into distracting sites. Catching yourself in the moment is a genuine step forward.';
+      note = 'Next time you feel up to it, try following a pause with one 5-minute timer.';
+    } else {
+      praiseTitle = weekOffset === -1 ? 'Quiet week.' : 'Fresh week ahead.';
+      praiseBody = weekOffset === -1
+        ? 'Nothing was logged last week, and that is completely fine. You can start fresh anytime with just 5 minutes.'
+        : 'Nothing logged yet this week, and that is completely okay. Even a single 5-minute start counts whenever you feel ready.';
+      note = 'Small starts are enough.';
+    }
+
+    return {
+      weekId: week.weekId,
+      rangeLabel: week.rangeLabel,
+      totalMinutes: totalMinutes,
+      totalSessions: totalSessions,
+      totalSandboxUses: totalSandboxUses,
+      activeDays: activeDays,
+      tasks: tasks,
+      days: dayRows,
+      praiseTitle: praiseTitle,
+      praiseBody: praiseBody,
+      note: note
+    };
+  }
+
+  function shouldAutoOpenWeeklySummary(history, referenceDate, lastSeenWeekId, autoEnabled) {
+    if (autoEnabled === false) {
+      return { open: false, weekOffset: 0, weekId: null };
+    }
+    const now = referenceDate ? new Date(referenceDate.getTime()) : new Date();
+    const dayOfWeek = now.getDay(); // 0 = Sunday
+    const thisWeek = getWeekDates(now, 0);
+
+    // End of week (Sunday): open this week's summary once automatically
+    if (dayOfWeek === 0 && lastSeenWeekId !== thisWeek.weekId) {
+      return { open: true, weekOffset: 0, weekId: thisWeek.weekId };
+    }
+
+    // If user didn't open the site on Sunday, catch them gently early next week (Mon-Wed) if last week had activity
+    if (dayOfWeek >= 1 && dayOfWeek <= 3) {
+      const lastWeek = getWeekDates(now, -1);
+      if (lastSeenWeekId !== lastWeek.weekId && lastSeenWeekId !== thisWeek.weekId) {
+        const lastSum = computeWeeklySummary(history, now, -1);
+        if (lastSum.totalMinutes > 0 || lastSum.totalSandboxUses > 0) {
+          return { open: true, weekOffset: -1, weekId: lastWeek.weekId };
+        }
+      }
+    }
+
+    return { open: false, weekOffset: 0, weekId: null };
   }
 
   /**
@@ -320,6 +475,9 @@
       buildUserscript: buildUserscript,
       detectRedirect: detectRedirect,
       buildAllowUrl: buildAllowUrl,
+      getWeekDates: getWeekDates,
+      computeWeeklySummary: computeWeeklySummary,
+      shouldAutoOpenWeeklySummary: shouldAutoOpenWeeklySummary,
       POST_FADE_SETTLE_SEC: POST_FADE_SETTLE_SEC
     };
     return;
@@ -362,8 +520,11 @@
     offerSite: null,
     offerIsRedirect: false,
 
-    // Persisted daily stats
-    stats: { date: todayKey(), startsToday: 0, minutesToday: 0 }
+    // Persisted daily stats & weekly history
+    stats: { date: todayKey(), startsToday: 0, minutesToday: 0 },
+    history: {},
+    weeklyAutoEnabled: true,
+    weeklyViewOffset: 0
   };
 
   const audio = new global.StillwaterAudio();
@@ -406,6 +567,29 @@
         state.stats = { date: today, startsToday: 0, minutesToday: 0 };
       }
     } catch (e) {}
+    try {
+      const savedHistory = JSON.parse(localStorage.getItem(STORAGE_HISTORY_KEY) || '{}');
+      if (savedHistory && typeof savedHistory === 'object') {
+        state.history = savedHistory;
+      }
+    } catch (e) {}
+
+    // Migrate today's stats into history if not yet recorded there
+    const today = todayKey();
+    if (!state.history[today] && (state.stats.startsToday > 0 || state.stats.minutesToday > 0)) {
+      state.history[today] = {
+        sessions: state.stats.startsToday,
+        minutes: state.stats.minutesToday,
+        sandboxUses: 0,
+        tasks: []
+      };
+      saveHistory();
+    }
+
+    try {
+      const autoPref = localStorage.getItem(STORAGE_WEEKLY_AUTO_KEY);
+      state.weeklyAutoEnabled = autoPref === null ? true : autoPref !== 'false';
+    } catch (e) {}
   }
 
   function saveVault() {
@@ -418,6 +602,40 @@
     try {
       localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(state.stats));
     } catch (e) {}
+  }
+
+  function saveHistory() {
+    try {
+      // Keep the most recent 60 days of history so storage stays tiny
+      const keys = Object.keys(state.history).sort();
+      if (keys.length > 60) {
+        keys.slice(0, keys.length - 60).forEach(function (k) {
+          delete state.history[k];
+        });
+      }
+      localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(state.history));
+    } catch (e) {}
+  }
+
+  function recordDayActivity(delta) {
+    const key = todayKey();
+    if (!state.history[key]) {
+      state.history[key] = { sessions: 0, minutes: 0, sandboxUses: 0, tasks: [] };
+    }
+    const entry = state.history[key];
+    if (delta.sessions) entry.sessions = (Number(entry.sessions) || 0) + delta.sessions;
+    if (delta.minutes) entry.minutes = (Number(entry.minutes) || 0) + delta.minutes;
+    if (delta.sandboxUses) entry.sandboxUses = (Number(entry.sandboxUses) || 0) + delta.sandboxUses;
+    if (delta.task) {
+      const clean = String(delta.task).trim();
+      if (clean) {
+        if (!Array.isArray(entry.tasks)) entry.tasks = [];
+        if (entry.tasks.indexOf(clean) === -1) {
+          entry.tasks.push(clean);
+        }
+      }
+    }
+    saveHistory();
   }
 
   /* ========================================================================
@@ -1015,6 +1233,7 @@
       : state.taperDuration;
 
     setStage('sandbox');
+    recordDayActivity({ sandboxUses: 1 });
     initFluidEngine();
     resetSandboxControlsUI();
     updateHudVaultSummary();
@@ -1253,10 +1472,10 @@
       openBridgeView();
     });
 
-    // Control 1: Burst
+    // Control 1: Random multi-color splashes
     $('ctrl-burst').addEventListener('click', function () {
       if ($('ctrl-burst').disabled || !fluid) return;
-      fluid.burst(0.22 + Math.random() * 0.56, 0.25 + Math.random() * 0.45, 11);
+      fluid.randomSplashes();
       audio.playBurstChord();
     });
 
@@ -1500,6 +1719,11 @@
     }
     state.stats.minutesToday += mins;
     saveStats();
+    recordDayActivity({
+      sessions: state.isExtensionSprint ? 0 : 1,
+      minutes: mins,
+      task: state.taskText
+    });
 
     openCompleteView();
   }
@@ -1556,13 +1780,27 @@
   }
 
   function bindCompleteEvents() {
-    // Ride momentum buttons (+5, +10, +25 min)
+    // Keep going preset buttons (20, 30, 60 min)
     document.querySelectorAll('[data-extend]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        const extraMins = Number(btn.getAttribute('data-extend')) || 5;
+        const extraMins = Number(btn.getAttribute('data-extend')) || 20;
         state.isExtensionSprint = true;
         startFocusSprint(extraMins);
       });
+    });
+
+    // Custom timer duration after the initial 5 minutes
+    $('custom-extend-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const input = $('custom-extend-input');
+      const mins = Math.round(Number(input.value));
+      if (!Number.isFinite(mins) || mins < 1 || mins > 240) {
+        input.focus();
+        return;
+      }
+      input.value = '';
+      state.isExtensionSprint = true;
+      startFocusSprint(mins);
     });
 
     // Honor the 5-minute contract: unlock parked links guilt-free
@@ -1600,6 +1838,150 @@
       setStage('intake');
       renderStatsPill();
     });
+
+    $('btn-complete-weekly').addEventListener('click', function () {
+      openWeeklyModal(0, false);
+    });
+  }
+
+  /* ========================================================================
+     WEEKLY SUMMARY MODAL (Manual + End-of-Week Auto-Open)
+     ======================================================================== */
+
+  function renderWeeklySummary(weekOffset, isAutoOpen) {
+    state.weeklyViewOffset = weekOffset || 0;
+    const summary = computeWeeklySummary(state.history, new Date(), state.weeklyViewOffset);
+
+    $('weekly-range').textContent = summary.rangeLabel;
+    $('weekly-auto-badge').hidden = !isAutoOpen;
+    $('btn-week-current').classList.toggle('is-active', state.weeklyViewOffset === 0);
+    $('btn-week-previous').classList.toggle('is-active', state.weeklyViewOffset === -1);
+
+    $('weekly-praise-title').textContent = summary.praiseTitle;
+    $('weekly-praise-body').textContent = summary.praiseBody;
+    $('weekly-note').textContent = summary.note;
+
+    $('wk-minutes').textContent = summary.totalMinutes + 'm';
+    $('wk-sessions').textContent = String(summary.totalSessions);
+    $('wk-days').textContent = summary.activeDays + ' / 7';
+    $('wk-sandbox').textContent = String(summary.totalSandboxUses);
+
+    // Render 7-day bar chart (Mon - Sun)
+    const barsEl = $('weekly-bars');
+    barsEl.innerHTML = '';
+    let maxMins = 10;
+    summary.days.forEach(function (d) {
+      if (d.minutes > maxMins) maxMins = d.minutes;
+    });
+
+    summary.days.forEach(function (d) {
+      const col = document.createElement('div');
+      col.className = 'weekly-bar-col' + (d.isToday ? ' is-today' : '');
+
+      const val = document.createElement('span');
+      val.className = 'weekly-bar-val';
+      if (d.minutes > 0) {
+        val.textContent = d.minutes + 'm';
+      } else if (d.sandboxUses > 0) {
+        val.textContent = '•';
+      }
+
+      const track = document.createElement('div');
+      track.className = 'weekly-bar-track';
+
+      const fill = document.createElement('div');
+      fill.className = 'weekly-bar-fill';
+      if (d.minutes > 0) {
+        const pct = Math.max(12, Math.round((d.minutes / maxMins) * 100));
+        fill.style.height = pct + '%';
+      } else if (d.sandboxUses > 0) {
+        fill.classList.add('is-sandbox-only');
+        fill.style.height = '14%';
+      } else {
+        fill.style.height = '0%';
+      }
+
+      const dayLbl = document.createElement('span');
+      dayLbl.className = 'weekly-bar-day';
+      dayLbl.textContent = d.label;
+
+      track.appendChild(fill);
+      col.appendChild(val);
+      col.appendChild(track);
+      col.appendChild(dayLbl);
+      barsEl.appendChild(col);
+    });
+
+    // Render tasks worked on this week
+    const tasksWrap = $('weekly-tasks-wrap');
+    const tasksList = $('weekly-tasks-list');
+    tasksList.innerHTML = '';
+    if (summary.tasks.length > 0) {
+      summary.tasks.forEach(function (t) {
+        const li = document.createElement('li');
+        li.textContent = t;
+        tasksList.appendChild(li);
+      });
+      tasksWrap.hidden = false;
+    } else {
+      tasksWrap.hidden = true;
+    }
+
+    $('chk-weekly-auto').checked = state.weeklyAutoEnabled;
+  }
+
+  function openWeeklyModal(weekOffset, isAutoOpen) {
+    renderWeeklySummary(typeof weekOffset === 'number' ? weekOffset : 0, Boolean(isAutoOpen));
+    $('weekly-modal').hidden = false;
+    $('btn-weekly-done').focus();
+  }
+
+  function closeWeeklyModal() {
+    $('weekly-modal').hidden = true;
+  }
+
+  function bindWeeklyEvents() {
+    $('btn-weekly-summary').addEventListener('click', function () {
+      openWeeklyModal(0, false);
+    });
+    $('btn-weekly-close').addEventListener('click', closeWeeklyModal);
+    $('btn-weekly-done').addEventListener('click', closeWeeklyModal);
+    $('weekly-backdrop').addEventListener('click', closeWeeklyModal);
+
+    $('btn-week-current').addEventListener('click', function () {
+      renderWeeklySummary(0, false);
+    });
+    $('btn-week-previous').addEventListener('click', function () {
+      renderWeeklySummary(-1, false);
+    });
+
+    $('chk-weekly-auto').addEventListener('change', function (e) {
+      state.weeklyAutoEnabled = e.target.checked;
+      try {
+        localStorage.setItem(STORAGE_WEEKLY_AUTO_KEY, String(state.weeklyAutoEnabled));
+      } catch (err) {}
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !$('weekly-modal').hidden) {
+        closeWeeklyModal();
+      }
+    });
+  }
+
+  function checkAutoOpenWeeklySummary() {
+    let lastSeen = '';
+    try {
+      lastSeen = localStorage.getItem(STORAGE_WEEKLY_SEEN_KEY) || '';
+    } catch (e) {}
+
+    const decision = shouldAutoOpenWeeklySummary(state.history, new Date(), lastSeen, state.weeklyAutoEnabled);
+    if (decision.open && decision.weekId) {
+      try {
+        localStorage.setItem(STORAGE_WEEKLY_SEEN_KEY, decision.weekId);
+      } catch (e) {}
+      openWeeklyModal(decision.weekOffset, true);
+    }
   }
 
   /* ========================================================================
@@ -1628,8 +2010,9 @@
     try {
       const redirectInfo = detectRedirect(global.location && global.location.search);
       if (!redirectInfo.isRedirect && !redirectInfo.autostart) {
-        // Normal visit: keep the redirect pop-up hidden
+        // Normal visit: keep the redirect pop-up hidden, and check end-of-week auto-summary
         closeOfferPopup();
+        checkAutoOpenWeeklySummary();
         return;
       }
 
@@ -1657,6 +2040,7 @@
     bindBridgeEvents();
     bindTimerEvents();
     bindCompleteEvents();
+    bindWeeklyEvents();
     handleDeepLinkLaunch();
   }
 

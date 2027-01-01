@@ -24,6 +24,9 @@
         <span class="brand__name">Stillwater</span>
       </div>
       <div class="topbar__right">
+        <button id="btn-weekly-summary" type="button" class="weekly-trigger-btn" title="View your weekly progress and summary">
+          Weekly Summary
+        </button>
         <div id="stats-pill" class="stats-pill" title="Your completed 5-minute starts today">
           <span class="stats-pill__dot"></span>
           <span id="stats-pill-text">0 starts today</span>
@@ -292,13 +295,13 @@
     <!-- Floating Sandbox Controls Dock (progressively drains, locks & disappears) -->
     <aside id="sandbox-controls" class="control-dock" aria-label="Fluid simulation controls">
       <div class="control-dock__grid">
-        <!-- 1. Burst -->
+        <!-- 1. Random -->
         <div class="ctrl-item" id="wrap-burst" data-ctrl="burst">
           <div class="ctrl-item__head">
-            <span class="ctrl-item__label">Splash Burst</span>
+            <span class="ctrl-item__label">Random Splash</span>
             <span class="ctrl-item__state" id="state-burst">Active</span>
           </div>
-          <button id="ctrl-burst" type="button" class="ctrl-btn">✦ Burst</button>
+          <button id="ctrl-burst" type="button" class="ctrl-btn">✦ Random</button>
         </div>
 
         <!-- 2. Palette -->
@@ -542,16 +545,32 @@
         <div class="momentum-box">
           <div class="momentum-box__label">Want to keep going?</div>
           <div class="momentum-btns">
-            <button type="button" class="btn btn--sage" data-extend="5">+5 min</button>
-            <button type="button" class="btn btn--sage" data-extend="10">+10 min</button>
-            <button type="button" class="btn btn--sage" data-extend="25">+25 min</button>
+            <button type="button" class="btn btn--sage" data-extend="20">20 min</button>
+            <button type="button" class="btn btn--sage" data-extend="30">30 min</button>
+            <button type="button" class="btn btn--sage" data-extend="60">60 min</button>
           </div>
+          <form id="custom-extend-form" class="custom-extend-form">
+            <input
+              id="custom-extend-input"
+              type="number"
+              min="1"
+              max="240"
+              step="1"
+              class="focus-input focus-input--sm"
+              placeholder="Or set your own minutes (e.g. 45)"
+              aria-label="Custom focus minutes"
+            />
+            <button id="btn-custom-extend" type="submit" class="btn btn--focus-outline">Start</button>
+          </form>
         </div>
 
         <!-- Stop or go home -->
         <div class="complete-secondary">
           <button id="btn-unlock-vault" type="button" class="btn btn--focus-outline">
             Take a break (open my sites)
+          </button>
+          <button id="btn-complete-weekly" type="button" class="btn btn--focus-ghost">
+            Weekly summary
           </button>
           <button id="btn-new-session" type="button" class="btn btn--focus-ghost">
             Back to home
@@ -568,6 +587,77 @@
       </div>
     </div>
   </section>
+
+  <!-- =========================================================
+       WEEKLY SUMMARY MODAL (Manual + Auto-opens at end of week)
+       ========================================================= -->
+  <div id="weekly-modal" class="weekly-modal" role="dialog" aria-modal="true" aria-labelledby="weekly-praise-title" hidden>
+    <div id="weekly-backdrop" class="weekly-modal__backdrop"></div>
+    <div class="weekly-card">
+      <div class="weekly-card__top">
+        <div>
+          <div class="weekly-kicker-row">
+            <span class="weekly-kicker">Weekly Summary</span>
+            <span id="weekly-auto-badge" class="weekly-auto-badge" hidden>End-of-week check-in</span>
+          </div>
+          <div id="weekly-range" class="weekly-range">Mon – Sun</div>
+        </div>
+        <div class="weekly-top-actions">
+          <div class="weekly-switch" role="group" aria-label="Choose week">
+            <button id="btn-week-previous" type="button" class="weekly-switch__btn">Last week</button>
+            <button id="btn-week-current" type="button" class="weekly-switch__btn is-active">This week</button>
+          </div>
+          <button id="btn-weekly-close" type="button" class="weekly-close" aria-label="Close weekly summary">×</button>
+        </div>
+      </div>
+
+      <div class="weekly-praise">
+        <h2 id="weekly-praise-title" class="weekly-praise__title">Fresh week ahead.</h2>
+        <p id="weekly-praise-body" class="weekly-praise__body">
+          Even one 5-minute start counts. Come back whenever you're ready.
+        </p>
+      </div>
+
+      <div class="weekly-stats-grid">
+        <div class="weekly-stat">
+          <span id="wk-minutes" class="weekly-stat__val">0m</span>
+          <span class="weekly-stat__label">Minutes focused</span>
+        </div>
+        <div class="weekly-stat">
+          <span id="wk-sessions" class="weekly-stat__val">0</span>
+          <span class="weekly-stat__label">5-min starts</span>
+        </div>
+        <div class="weekly-stat">
+          <span id="wk-days" class="weekly-stat__val">0 / 7</span>
+          <span class="weekly-stat__label">Active days</span>
+        </div>
+        <div class="weekly-stat">
+          <span id="wk-sandbox" class="weekly-stat__val">0</span>
+          <span class="weekly-stat__label">Sandbox pauses</span>
+        </div>
+      </div>
+
+      <div class="weekly-chart-box">
+        <div class="weekly-section-label">Daily activity</div>
+        <div id="weekly-bars" class="weekly-bars" aria-label="Daily focus minutes bar chart"></div>
+      </div>
+
+      <div id="weekly-tasks-wrap" class="weekly-tasks-wrap" hidden>
+        <div class="weekly-section-label">Things you got started on</div>
+        <ul id="weekly-tasks-list" class="weekly-tasks-list"></ul>
+      </div>
+
+      <p id="weekly-note" class="weekly-note"></p>
+
+      <div class="weekly-footer">
+        <label class="weekly-auto-toggle">
+          <input id="chk-weekly-auto" type="checkbox" checked />
+          <span>Auto-open at the end of the week (Sunday)</span>
+        </label>
+        <button id="btn-weekly-done" type="button" class="btn btn--sage">Close</button>
+      </div>
+    </div>
+  </div>
 
   <script src="audio.js"></script>
   <script src="fluid.js"></script>
